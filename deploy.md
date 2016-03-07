@@ -287,7 +287,7 @@ deploy with Capistrano
 **добавляем на сервере директорию для загрузки изображений**
 в `deploy.rb` дописываем к прилинкованным директориям (linked_dirs) `public/uploads`
 
-**снова**
+снова
 
         cap production deploy
 
@@ -296,11 +296,12 @@ deploy with Capistrano
     INFO [1536907e] Running ~/.rvm/bin/rvm default do bundle exec sidekiq --index 0 --pidfile /home/deployer/qna/shared/tmp/pids/sidekiq-0.pid --environment production --logfile /home/deployer/qna/shared/log/sidekiq.log --daemon as deployer@82.196.4.197
     DEBUG [1536907e] Command: cd /home/deployer/qna/releases/20160306142845 && ~/.rvm/bin/rvm default do bundle exec sidekiq --index 0 --pidfile /home/deployer/qna/shared/tmp/pids/sidekiq-0.pid --environment production --logfile /home/deployer/qna/shared/log/sidekiq.log --daemon
 
-**`Sphinx`**
+**для работы `Sphinx` необходимо чтобы он был запущен в фоне, а также нужно регулярное обновление индексов**
 
-**необходимо чтобы `ThinkingSphinx` был запущен в фоне, а также нужно регулярное обновление индексов**
+1. *если еще не установлен гем `whenever`, то прописываем его в `Gemfile` (бандл) и, чтобы создался файл расписания, запускаем*
 
-1. *если еще не установлен гем `whenever`, то прописываем его в `Gemfile` (бандл) и запускаем `wheneverize .`, чтобы создался файл расписания*
+        wheneverize .
+
 2. *в расписание (`config/schedule.rb`) добавляем задачу обновления индекса, к примеру:*
 
         every 60.minutes do
@@ -308,7 +309,9 @@ deploy with Capistrano
         end
 
 3. *добавляем в `git` файлы `Gemfile, Gemfile.lock, config/schedule.rb`, пушим на `GitHub`*
-4. *в `Capfile` пишем `require 'whenever/capistrano'`*
+4. *в `Capfile` пишем*
+
+        require 'whenever/capistrano'
 
 "деплоим" изменения
 
@@ -316,3 +319,68 @@ deploy with Capistrano
 
 **`PrivatePub`**
 
+1. *в список `linked_files` (`deploy.rb`) добавляем `config/private_pub_thin.yml`*
+2. *создаем этот файл на сервере в папке `shared`, со следующим содержимым:*
+
+        ---
+        port: 9292
+        environment: production
+        rackup: private_pub.ru
+        daemonize: true
+
+3. *редактируем файл `private_pub.yml` на сервере: нужно добавить порт (9292) в строке указываеющей на сервер `faye`, к примеру:*
+
+          server: "http://example.com:9292/faye"
+
+4. *в `deploy.rb` пишем кастомные задачи для `Capistrano`, чтобы он мог пускать `PrivatePub` (в нашем случае три задачи: старт, стоп, рестарт)*
+
+        namespace :private_pub do
+          desc 'Start private_pub server'
+          task :start do
+            on roles(:app) do
+              within current_path do
+                with rails_env: fetch(:rails_env) do
+                  execute :bundle, "exec thin -C config/private_pub_thin.yml start"
+                end
+              end
+            end
+          end
+
+          desc 'Stop private_pub server'
+          task :stop do
+            on roles(:app) do
+              within current_path do
+                with rails_env: fetch(:rails_env) do
+                  execute :bundle, "exec thin -C config/private_pub_thin.yml stop"
+                end
+              end
+            end
+          end
+
+          desc 'Restart private_pub server'
+          task :restart do
+            on roles(:app) do
+              within current_path do
+                with rails_env: fetch(:rails_env) do
+                  execute :bundle, "exec thin -C config/private_pub_thin.yml restart"
+                end
+              end
+            end
+          end
+        end
+
+5. *запускаем (или перезапускаем, т.е. `restart` вместо `start`) `PrivatePub`*
+
+        cap production private_pub:start
+
+   *сервер должен доложить, что `private_pub` запущен (если возвращается ошибка о том, что не получается найти `config/private_pub_thin.yml`, должно помочь `cap production deploy`, после чего повторяем запуск/перезапуск `PrivatePub`)*
+
+6. добавляем в конце `deploy.rb` команду для перезапуска `PrivatePub` после завершения деплоя:
+
+        after 'deploy:restart', 'private_pub:restart'
+
+7. проверяем работу последнего добавленного хука:
+
+        cap production deploy
+
+все должно работать!
