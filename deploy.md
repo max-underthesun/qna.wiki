@@ -296,7 +296,7 @@ deploy with Capistrano
     INFO [1536907e] Running ~/.rvm/bin/rvm default do bundle exec sidekiq --index 0 --pidfile /home/deployer/qna/shared/tmp/pids/sidekiq-0.pid --environment production --logfile /home/deployer/qna/shared/log/sidekiq.log --daemon as deployer@82.196.4.197
     DEBUG [1536907e] Command: cd /home/deployer/qna/releases/20160306142845 && ~/.rvm/bin/rvm default do bundle exec sidekiq --index 0 --pidfile /home/deployer/qna/shared/tmp/pids/sidekiq-0.pid --environment production --logfile /home/deployer/qna/shared/log/sidekiq.log --daemon
 
-**для работы `Sphinx` необходимо чтобы он был запущен в фоне, а также нужно регулярное обновление индексов**
+**`Sphinx` - для его работы необходимо чтобы он был запущен в фоне, а также нужно регулярное обновление индексов**
 
 1. *если еще не установлен гем `whenever`, то прописываем его в `Gemfile` (бандл) и, чтобы создался файл расписания, запускаем*
 
@@ -375,12 +375,32 @@ deploy with Capistrano
 
    *сервер должен доложить, что `private_pub` запущен (если возвращается ошибка о том, что не получается найти `config/private_pub_thin.yml`, должно помочь `cap production deploy`, после чего повторяем запуск/перезапуск `PrivatePub`)*
 
-6. добавляем в конце `deploy.rb` команду для перезапуска `PrivatePub` после завершения деплоя:
+6. *добавляем в конце `deploy.rb` команду для перезапуска `PrivatePub` после завершения деплоя:*
 
         after 'deploy:restart', 'private_pub:restart'
 
-7. проверяем работу последнего добавленного хука:
+7. *проверяем работу последнего добавленного хука:*
 
         cap production deploy
 
 все должно работать!
+
+
+6. дополнительные шаги для запуска фоновых процессов в продакшене
+-----------------------------------------------------------------
+
+**после всего вышеописанного поиск (`Sphinx`) не должен работать**
+потому что еще надо:
+
+1. *добавить ресурсы* 
+2. *проиндексировать ресурсы (и запустить/перезапустить `Sphinx`)*
+   *выполнить эти задачи можно из локальной директории с помощью команд:*
+
+        cap production thinking_sphinx:start
+        cap production thinking_sphinx:index
+        cap production thinking_sphinx:rebuild
+
+    *(возможно также понадобится добавить в `Capfile` дополнительное "требование":*
+    *`require 'thinking_sphinx/capistrano'`)*
+
+это должно запустить работу поиска на сервере
