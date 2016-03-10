@@ -123,6 +123,8 @@ advanced server setting with Unicorn
 `upstream` - это список `backend` серверов, обрабатывающих запрос и способ подключения к ним
 мы будем настраивать в рамках одного сервера и `backend` сервером будет выступать `Unicorn`
 
+перед блоком `server` добавляем
+
     upstream unicorn {
       server unix:/tmp/unicorn.qna.sock fail_timeout=0;
     }
@@ -132,7 +134,7 @@ advanced server setting with Unicorn
 1. *комментируем `passenger enabled`*
 2. *добавляем опцию*
 
-        `client_max_body_size 20M;`
+        client_max_body_size 20M;
 
    *она не специфична для `Unicorn` и точно также можно ее было добавить и для `Passenger` или при деплое без них обоих (по умолчанию стоит 1Мб)*
 
@@ -149,9 +151,11 @@ advanced server setting with Unicorn
           proxy_pass http://unicorn;
         }
 
+    сохраняем, выходим
+
 **перезапускаем `Nginx`
 
-    sudo etc/init.d/nginx restart
+    sudo /etc/init.d/nginx restart
 
 если теперь обновить страницу сайта в броузере, то мы получим 502 ошибку, потому что `Passenger` уже отключен, а `Unicorn`еще не запущен
 
@@ -167,6 +171,8 @@ advanced server setting with Unicorn
 
 `Unicorn` должен автоматически стартовать в процессе деплоя
 
+на этом этапе сайт должен быть снова доступен и функционален
+
 5. установка и настройка `Monit`
 --------------------------------
 
@@ -178,7 +184,7 @@ advanced server setting with Unicorn
 
 2. *открываем файл конфигураций*
 
-        sudo nano etc/monit/monitrc
+        sudo nano /etc/monit/monitrc
 
 3. *разкомментируем строки задающие порт, на котором будет запущен веб-интерфейс `monit` и пользователя/пароль для доступа к нему*
 
@@ -190,7 +196,7 @@ advanced server setting with Unicorn
 
         include /etc/monit/conf.d/*
 
-   вынесем наши конфигурации для `monit` в отдельный файл
+   (она позволяет нам вынести наши конфигурации для `monit` в отдельный файл)
 
 4. *сохраняем изменения и перезапускаем `monit`*
 
@@ -244,6 +250,7 @@ advanced server setting with Unicorn
           with pidfile "/home/deployer/qna/shared/tmp/pids/sidekiq.pid"
           start program = "/bin/su - deployer -c 'cd /home/deployer/qna/current && /home/deployer/.rvm/bin/rvm default do bundle exec sidekiq --index 0 --pidfile /home/deployer/qna/shared/tmp/pids/sidekiq.pid --environment production --logfile /home/deployer/qna/shared/log/sidekiq.log --daemon'"
           stop program = "/bin/su - deployer -c 'cd /home/deployer/qna/current && /home/deployer/.rvm/bin/rvm default do bundle exec sidekiqctl stop /home/deployer/qna/shared/tmp/pids/sidekiq.pid 10'"
+          cd /home/deployer/qna/current && ~/.rvm/bin/rvm default do bundle exec sidekiqctl stop /home/deployer/qna/shared/tmp/pids/sidekiq-0.pid 10
           if cpu > 80% then restart
           if memory usage > 80% for 2 cycles then restart
           if 3 restarts within 3 cycles then timeout
@@ -280,7 +287,7 @@ advanced server setting with Unicorn
 
    *можно с локальной машины остановить `sidekiq`*:
 
-        cap production sidekiq stop
+        cap production sidekiq:stop
 
    *веб-интерфейс должен отобразить, что процесса нет (возможно через Ф5) и потом после тайм аута запустить его*
 
@@ -298,6 +305,7 @@ advanced server setting with Unicorn
     backup generate:model -t qna_backup --databases='postgresql' --storages='local' --compressor='qzip'
 
 **открываем сгенеренный этой командой конфиг для `PG`**
+(в созданной генератором папке `Backup`)
 
     nano models/qna_backup.rb
 
@@ -333,7 +341,7 @@ advanced server setting with Unicorn
 
 **в расписание добавляем задачу**
 
-    every 1 day, at: '4.30 am' do
+    every 1.day, at: '4.30 am' do
       command 'backup perform -t qna_backup'
     end
 
