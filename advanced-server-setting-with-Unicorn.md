@@ -229,7 +229,7 @@ advanced server setting with Unicorn
           start program = "/usr/sbin/service postgresql start"
           stop  program = "/usr/sbin/service postgresql stop"
           if failed host localhost port 5432 protocol pgsql then restart
-          if cpu > 80% for 5 cycles then restart
+          if cpu > 80% then restart
           if memory usage > 80% for 2 cycles then restart
           if 5 restarts within 5 cycles then timeout
 
@@ -250,7 +250,6 @@ advanced server setting with Unicorn
           with pidfile "/home/deployer/qna/shared/tmp/pids/sidekiq.pid"
           start program = "/bin/su - deployer -c 'cd /home/deployer/qna/current && /home/deployer/.rvm/bin/rvm default do bundle exec sidekiq --index 0 --pidfile /home/deployer/qna/shared/tmp/pids/sidekiq.pid --environment production --logfile /home/deployer/qna/shared/log/sidekiq.log --daemon'"
           stop program = "/bin/su - deployer -c 'cd /home/deployer/qna/current && /home/deployer/.rvm/bin/rvm default do bundle exec sidekiqctl stop /home/deployer/qna/shared/tmp/pids/sidekiq.pid 10'"
-          cd /home/deployer/qna/current && ~/.rvm/bin/rvm default do bundle exec sidekiqctl stop /home/deployer/qna/shared/tmp/pids/sidekiq-0.pid 10
           if cpu > 80% then restart
           if memory usage > 80% for 2 cycles then restart
           if 3 restarts within 3 cycles then timeout
